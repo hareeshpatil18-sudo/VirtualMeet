@@ -3,6 +3,7 @@ from flask import (
     url_for, session, jsonify, make_response,
     send_from_directory
 )
+import certifi
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from flask_sqlalchemy import SQLAlchemy
@@ -124,6 +125,7 @@ database_url = URL.create(
     database=database_name
 )
 
+
 app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
@@ -135,15 +137,15 @@ database_engine_options = {
 }
 
 if IS_PRODUCTION:
-    database_ssl_ca = os.getenv(
-        "DB_SSL_CA",
-        "/etc/ssl/certs/ca-certificates.crt"
-    ).strip()
+    database_ssl_ca = os.getenv("DB_SSL_CA", "").strip()
 
-    if not database_ssl_ca or not os.path.isfile(database_ssl_ca):
+    # Use the trusted CA bundle provided by certifi if no custom path is set.
+    if not database_ssl_ca:
+        database_ssl_ca = certifi.where()
+
+    if not os.path.isfile(database_ssl_ca):
         raise RuntimeError(
-            "A valid DB_SSL_CA certificate bundle is required in production. "
-            "Set DB_SSL_CA to the system CA bundle path."
+            f"Database SSL CA certificate bundle not found: {database_ssl_ca}"
         )
 
     database_engine_options["connect_args"] = {
@@ -155,6 +157,7 @@ if IS_PRODUCTION:
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = database_engine_options
 
 db = SQLAlchemy(app)
+
 
 
 # ==================================================
