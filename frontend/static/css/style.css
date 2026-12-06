@@ -1,0 +1,330 @@
+
+/* VirtualMeet - Main Stylesheet */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #f7f9ff;
+    color: #172554;
+}
+
+/* Navbar */
+
+.navbar {
+    background: #ffffff;
+    padding: 18px 7%;
+    box-shadow: 0 2px 15px rgba(0, 0, 0, 0.05);
+}
+
+.navbar-brand {
+    font-size: 25px;
+    font-weight: 800;
+    color: #315eea !important;
+}
+
+.nav-link {
+    color: #344054;
+    font-weight: 500;
+    margin: 0 10px;
+}
+
+.nav-link:hover {
+    color: #315eea;
+}
+
+/* Buttons */
+
+.btn-primary-custom {
+    background: #315eea;
+    color: white;
+    border: none;
+    padding: 13px 25px;
+    border-radius: 9px;
+    font-weight: 600;
+    transition: 0.3s;
+}
+
+.btn-primary-custom:hover {
+    background: #2048c9;
+    color: white;
+    transform: translateY(-2px);
+}
+
+.btn-outline-custom {
+    border: 1px solid #315eea;
+    color: #315eea;
+    padding: 13px 25px;
+    border-radius: 9px;
+    font-weight: 600;
+}
+
+.btn-outline-custom:hover {
+    background: #315eea;
+    color: white;
+}
+
+/* Hero section */
+
+.hero {
+    padding: 100px 7%;
+    background: linear-gradient(120deg, #eef3ff, #f9faff);
+}
+
+.hero h1 {
+    font-size: clamp(38px, 5vw, 58px);
+    font-weight: 800;
+    line-height: 1.2;
+    color: #172554;
+}
+
+.hero h1 span {
+    color: #315eea;
+}
+
+.hero p {
+    font-size: 18px;
+    color: #667085;
+    line-height: 1.8;
+    margin: 22px 0 30px;
+}
+
+.hero-image {
+    width: 100%;
+    max-width: 550px;
+    border-radius: 20px;
+    box-shadow: 0 15px 45px rgba(49, 94, 234, 0.15);
+}
+
+/* Features */
+
+.features {
+    padding: 85px 7%;
+    text-align: center;
+}
+
+.section-title {
+    font-size: 35px;
+    font-weight: 800;
+    margin-bottom: 15px;
+}
+
+.section-description {
+    color: #667085;
+    margin-bottom: 45px;
+}
+
+.feature-card {
+    background: #ffffff;
+    padding: 30px 22px;
+    border-radius: 15px;
+    height: 100%;
+    box-shadow: 0 5px 25px rgba(0, 0, 0, 0.04);
+    transition: 0.3s;
+}
+
+.feature-card:hover {
+    transform: translateY(-7px);
+    box-shadow: 0 12px 30px rgba(49, 94, 234, 0.12);
+}
+
+.feature-icon {
+    font-size: 35px;
+    margin-bottom: 18px;
+}
+
+.feature-card h5 {
+    font-weight: 700;
+    margin-bottom: 12px;
+}
+
+.feature-card p {
+    color: #667085;
+    line-height: 1.7;
+}
+
+/* How it works */
+
+.how-it-works {
+    background: #ffffff;
+    padding: 85px 7%;
+    text-align: center;
+}
+
+.step-card {
+    padding: 25px;
+}
+
+.step-number {
+    width: 55px;
+    height: 55px;
+    border-radius: 50%;
+    background: #e8eeff;
+    color: #315eea;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+    font-weight: 800;
+    margin: 0 auto 20px;
+}
+
+/* Footer */
+
+.footer {
+    background: #14213d;
+    color: #ffffff;
+    text-align: center;
+    padding: 30px 15px;
+}
+
+.footer p {
+    color: #cbd5e1;
+    margin: 0;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+    .hero {
+        padding: 65px 6%;
+        text-align: center;
+    }
+
+    .hero-image {
+        margin-top: 40px;
+    }
+
+    .features,
+    .how-it-works {
+        padding: 60px 6%;
+    }
+
+    .navbar {
+        padding: 15px 5%;
+    }
+}
+
+/* =================================
+   LOGIN AND REGISTRATION DESIGN
+================================= */
+
+.auth-body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #eef3ff, #f8faff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 15px;
+}
+
+.auth-container {
+    width: 100%;
+    max-width: 460px;
+}
+
+.auth-brand {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.auth-brand a {
+    text-decoration: none;
+    font-size: 30px;
+    font-weight: 800;
+    color: #315eea;
+}
+
+.auth-brand p {
+    color: #667085;
+    margin-top: 8px;
+}
+
+.auth-card {
+    background: #ffffff;
+    padding: 38px;
+    border-radius: 18px;
+    box-shadow: 0 12px 45px rgba(49, 94, 234, 0.10);
+}
+
+.auth-card h2 {
+    font-weight: 800;
+    color: #172554;
+    text-align: center;
+}
+
+.auth-subtitle {
+    text-align: center;
+    color: #667085;
+    margin: 12px 0 28px;
+}
+
+.auth-card .form-label {
+    font-weight: 600;
+    color: #344054;
+}
+
+.auth-card .form-control {
+    padding: 12px;
+    border-radius: 9px;
+    border: 1px solid #dce2ed;
+}
+
+.auth-card .form-control:focus {
+    border-color: #315eea;
+    box-shadow: 0 0 0 3px rgba(49, 94, 234, 0.10);
+}
+
+.password-field {
+    position: relative;
+}
+
+.password-field input {
+    padding-right: 65px;
+}
+
+.password-field button {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: none;
+    color: #315eea;
+    font-weight: 600;
+}
+
+.auth-switch {
+    text-align: center;
+    margin-top: 25px;
+    color: #667085;
+}
+
+.auth-switch a,
+.back-home {
+    color: #315eea;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.back-home {
+    display: block;
+    text-align: center;
+    margin-top: 18px;
+}
+
+.auth-message {
+    font-size: 14px;
+    margin-top: 12px;
+    color: #d12f2f;
+}
+
+@media (max-width: 480px) {
+    .auth-card {
+        padding: 25px 20px;
+    }
+}

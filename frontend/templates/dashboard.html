@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | VirtualMeet</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: #f5f7fc;
+            font-family: Arial, sans-serif;
+            color: #252b40;
+        }
+
+        .vm-layout { display: flex; min-height: 100vh; }
+
+        /* SIDEBAR */
+
+        .vm-sidebar {
+            width: 78px;
+            min-width: 78px;
+            background: #e9edf4;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px 7px;
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 1000;
+            overflow-y: auto;
+        }
+
+        .vm-brand {
+            text-align: center;
+            margin-bottom: 28px;
+            color: #5145a5;
+        }
+
+        .vm-brand i { font-size: 25px; }
+
+        .vm-brand span {
+            display: block;
+            font-size: 9px;
+            font-weight: bold;
+            margin-top: 3px;
+        }
+
+        .vm-nav {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .vm-nav a {
+            width: 64px;
+            min-height: 61px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 5px;
+            color: #596174;
+            text-decoration: none;
+            border-radius: 10px;
+            font-size: 9px;
+            text-align: center;
+            transition: 0.2s;
+        }
+
+        .vm-nav a i { font-size: 19px; }
+
+        .vm-nav a:hover,
+        .vm-nav a.active {
+            background: white;
+            color: #5145a5;
+        }
+
+        .vm-nav a.active {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            font-weight: bold;
+        }
+
+        .vm-sidebar-bottom {
+            margin-top: auto;
+            width: 100%;
+        }
+
+        .vm-logout { color: #d34c5b !important; }
+
+        /* MAIN WORKSPACE */
+
+        .vm-workspace {
+            margin-left: 78px;
+            width: calc(100% - 78px);
+            padding: 28px;
+        }
+
+        .vm-content-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 310px;
+            gap: 25px;
+            max-width: 1600px;
+            margin: auto;
+        }
+
+        .vm-main-content { min-width: 0; }
+
+        /* HEADER */
+
+        .vm-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            gap: 15px;
+        }
+
+        .vm-header h2 {
+            font-size: 27px;
+            font-weight: bold;
+            color: #252044;
+            margin-bottom: 5px;
+        }
+
+        .vm-user {
+            background: white;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 14px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+        }
+
+        /* WELCOME */
+
+        .vm-welcome {
+            background: linear-gradient(120deg, #5145a5, #8067d8);
+            color: white;
+            padding: 30px;
+            border-radius: 17px;
+            margin-bottom: 28px;
+        }
+
+        .vm-welcome h2 {
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .vm-welcome p {
+            margin-bottom: 0;
+            opacity: 0.9;
+        }
+
+        /* ANALYTICS */
+
+        .vm-analytics-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .vm-stat-card {
+            background: white;
+            border: 1px solid #edf0f5;
+            border-radius: 14px;
+            box-shadow: 0 3px 15px rgba(0,0,0,0.045);
+            height: 100%;
+            transition: 0.2s;
+        }
+
+        .vm-stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 7px 20px rgba(0,0,0,0.07);
+        }
+
+        .vm-stat-icon {
+            width: 52px;
+            height: 52px;
+            min-width: 52px;
+            border-radius: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 23px;
+        }
+
+        .vm-stat-label {
+            color: #858b9c;
+            font-size: 13px;
+            margin-bottom: 5px;
+        }
+
+        .vm-stat-value {
+            font-size: 27px;
+            font-weight: bold;
+            color: #292545;
+            margin: 0;
+        }
+
+        /* MEETING CARDS */
+
+        .vm-meeting-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            height: 100%;
+            box-shadow: 0 3px 15px rgba(0,0,0,0.045);
+            border: 1px solid #edf0f5;
+            transition: 0.2s;
+        }
+
+        .vm-meeting-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 7px 20px rgba(0,0,0,0.07);
+        }
+
+        .vm-meeting-icon {
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f0edff;
+            color: #5145a5;
+            border-radius: 12px;
+            font-size: 23px;
+            margin-bottom: 18px;
+        }
+
+        .vm-meeting-card h4 {
+            color: #252044;
+            font-weight: bold;
+            font-size: 19px;
+        }
+
+        .vm-meeting-card p {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .vm-btn {
+            background: #5145a5;
+            color: white;
+            border: none;
+            padding: 11px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .vm-btn:hover {
+            background: #3d347f;
+            color: white;
+        }
+
+        /* PROFILE */
+
+        .vm-info-card {
+            background: white;
+            border-radius: 14px;
+            padding: 23px;
+            margin-top: 25px;
+            border: 1px solid #edf0f5;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.04);
+        }
+
+        .vm-info-card h4 {
+            font-weight: bold;
+            color: #252044;
+            font-size: 18px;
+        }
+
+        /* AI COMPANION */
+
+        .vm-ai-panel {
+            align-self: start;
+            position: sticky;
+            top: 25px;
+            padding: 2px;
+            border-radius: 18px;
+            background: linear-gradient(145deg, #398bff, #7652e8, #d34ce8);
+            box-shadow: 0 5px 22px rgba(91, 81, 190, 0.12);
+        }
+
+        .vm-ai-inner {
+            background: white;
+            border-radius: 16px;
+            padding: 23px 19px;
+        }
+
+        .vm-ai-heading {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            margin-bottom: 18px;
+        }
+
+        .vm-ai-icon {
+            width: 43px;
+            height: 43px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #e9e9ff, #f7eaff);
+            color: #7652e8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 23px;
+        }
+
+        .vm-ai-heading h4 {
+            font-size: 17px;
+            font-weight: bold;
+            margin: 0;
+            color: #29234e;
+        }
+
+        .vm-ai-heading small {
+            color: #858598;
+            font-size: 11px;
+        }
+
+        .vm-ai-description {
+            color: #626779;
+            font-size: 13px;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .vm-ai-feature {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f0f5;
+        }
+
+        .vm-ai-feature i {
+            color: #7652e8;
+            font-size: 16px;
+            margin-top: 2px;
+        }
+
+        .vm-ai-feature strong {
+            font-size: 13px;
+            display: block;
+            color: #35334a;
+        }
+
+        .vm-ai-feature small {
+            color: #858598;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        .vm-ai-button {
+            width: 100%;
+            margin-top: 20px;
+            padding: 12px;
+            border: none;
+            border-radius: 9px;
+            color: white;
+            font-weight: bold;
+            background: linear-gradient(100deg, #5368df, #8954dc);
+            transition: 0.2s;
+        }
+
+        .vm-ai-button:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        .vm-ai-history-button {
+            display: block;
+            width: 100%;
+            margin-top: 10px;
+            padding: 11px;
+            text-align: center;
+            text-decoration: none;
+            border: 1px solid #dedcf5;
+            border-radius: 9px;
+            color: #6652bd;
+            font-size: 13px;
+            font-weight: 600;
+            background: #f7f6ff;
+            transition: 0.2s;
+        }
+
+        .vm-ai-history-button:hover {
+            background: #eeebff;
+            color: #493a9b;
+        }
+
+        .vm-ai-footer {
+            text-align: center;
+            margin-top: 15px;
+            color: #999;
+            font-size: 11px;
+        }
+
+        /* RESPONSIVE */
+
+        @media (max-width: 1050px) {
+            .vm-content-layout {
+                grid-template-columns: minmax(0, 1fr) 270px;
+                gap: 17px;
+            }
+
+            .vm-workspace { padding: 20px; }
+        }
+
+        @media (max-width: 850px) {
+            .vm-content-layout { grid-template-columns: 1fr; }
+
+            .vm-ai-panel {
+                position: static;
+                max-width: 100%;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .vm-sidebar {
+                width: 65px;
+                min-width: 65px;
+                padding-left: 3px;
+                padding-right: 3px;
+            }
+
+            .vm-nav a {
+                width: 58px;
+                font-size: 8px;
+            }
+
+            .vm-workspace {
+                margin-left: 65px;
+                width: calc(100% - 65px);
+                padding: 14px;
+            }
+
+            .vm-header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .vm-header h2 { font-size: 23px; }
+
+            .vm-welcome { padding: 23px; }
+
+            .vm-welcome h2 { font-size: 21px; }
+
+            .vm-meeting-card { padding: 20px; }
+
+            .vm-stat-value { font-size: 23px; }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="vm-layout">
+
+    <!-- LEFT SIDEBAR -->
+
+    <aside class="vm-sidebar">
+
+        <div class="vm-brand">
+            <i class="bi bi-camera-video-fill"></i>
+            <span>VirtualMeet</span>
+        </div>
+
+        <nav class="vm-nav">
+
+            <a href="{{ url_for('dashboard') }}" class="active" title="Dashboard">
+                <i class="bi bi-grid-1x2"></i>
+                <span>Dashboard</span>
+            </a>
+
+            <a href="#meetings" title="Meetings">
+                <i class="bi bi-camera-video"></i>
+                <span>Meeting</span>
+            </a>
+
+            <a href="{{ url_for('recent_meeting_activity') }}" title="Recent Meeting Activity">
+                <i class="bi bi-clock-history"></i>
+                <span>Recent Meetings</span>
+            </a>
+
+            <a href="{{ url_for('monthly_activity') }}" title="Monthly Activity">
+                <i class="bi bi-bar-chart-line"></i>
+                <span>Monthly Activity</span>
+            </a>
+
+            <a href="{{ url_for('meeting_summaries') }}" title="AI Summary History">
+                <i class="bi bi-stars"></i>
+                <span>AI Summary</span>
+            </a>
+
+            <a href="{{ url_for('meeting_recordings') }}" title="Meeting Recording History">
+                <i class="bi bi-record-circle"></i>
+                <span>Recordings</span>
+            </a>
+
+            <a href="#meetingReports" title="Meeting Reports">
+             <i class="bi bi-file-earmark-bar-graph"></i>
+             <span>Meeting Reports</span>
+            </a>
+
+            <a href="{{ url_for('my_profile') }}" title="My Profile">
+                <i class="bi bi-person-circle"></i>
+                <span>My Profile</span>
+            </a>
+
+        </nav>
+
+        <div class="vm-sidebar-bottom">
+            <nav class="vm-nav">
+                <a href="{{ url_for('logout') }}" class="vm-logout" title="Logout">
+                    <i class="bi bi-box-arrow-right"></i>
+                    <span>Logout</span>
+                </a>
+            </nav>
+        </div>
+
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+
+    <main class="vm-workspace">
+
+        <div class="vm-content-layout">
+
+            <div class="vm-main-content">
+
+                <!-- HEADER -->
+
+                <header class="vm-header">
+                    <div>
+                        <h2>Dashboard</h2>
+                        <p class="text-muted mb-0">
+                            Manage your virtual meetings in one place.
+                        </p>
+                    </div>
+
+                    <div class="vm-user">
+                        <i class="bi bi-person-circle me-2"></i>
+                        <strong>{{ user_name }}</strong>
+                    </div>
+                </header>
+
+                <!-- WELCOME -->
+
+                <section class="vm-welcome">
+                    <h2>Welcome back, {{ user_name }}!</h2>
+                    <p>
+                        Connect, collaborate and communicate
+                        with your team using VirtualMeet.
+                    </p>
+                </section>
+ 
+                <!-- ATTENDANCE REPORT NOTIFICATION -->
+
+{% if attendance_ready_meeting %}
+<div class="alert alert-success alert-dismissible fade show mt-4"
+     role="alert">
+
+    <h5 class="alert-heading">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        Attendance Report Ready!
+    </h5>
+
+    <p class="mb-2">
+        Your meeting
+        <strong>{{ attendance_ready_meeting.title }}</strong>
+        has ended successfully.
+        The attendance report is ready to download.
+    </p>
+
+    <a href="{{ url_for('export_meeting_attendance',
+                        meeting_id=attendance_ready_meeting.meeting_id) }}"
+       class="btn btn-success btn-sm">
+        <i class="bi bi-download me-1"></i>
+        Download Attendance Report
+    </a>
+
+    <button type="button"
+            class="btn-close"
+            data-bs-dismiss="alert"
+            aria-label="Close"></button>
+</div>
+{% endif %}
+                <!-- ANALYTICS CARDS -->
+
+                <section class="container-fluid mb-4 px-0">
+
+                    <div class="vm-analytics-heading mb-3">
+                        <div>
+                            <h4 class="fw-bold mb-1">Meeting Analytics</h4>
+                            <p class="text-muted mb-0">
+                                Your VirtualMeet activity overview
+                            </p>
+                        </div>
+
+                        <span class="badge bg-light text-dark p-2">
+                            <i class="bi bi-graph-up-arrow me-1"></i>
+                            Live Database Stats
+                        </span>
+                    </div>
+
+                    <div class="row g-3">
+
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <div class="vm-stat-card p-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="vm-stat-icon bg-primary bg-opacity-10 text-primary">
+                                        <i class="bi bi-camera-video"></i>
+                                    </div>
+                                    <div>
+                                        <p class="vm-stat-label">Total Meetings</p>
+                                        <h3 class="vm-stat-value">{{ total_meetings }}</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <div class="vm-stat-card p-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="vm-stat-icon bg-success bg-opacity-10 text-success">
+                                        <i class="bi bi-play-circle"></i>
+                                    </div>
+                                    <div>
+                                        <p class="vm-stat-label">Active Meetings</p>
+                                        <h3 class="vm-stat-value">{{ active_meetings }}</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <div class="vm-stat-card p-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="vm-stat-icon bg-secondary bg-opacity-10 text-secondary">
+                                        <i class="bi bi-check-circle"></i>
+                                    </div>
+                                    <div>
+                                        <p class="vm-stat-label">Completed Meetings</p>
+                                        <h3 class="vm-stat-value">{{ completed_meetings }}</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <div class="vm-stat-card p-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="vm-stat-icon bg-info bg-opacity-10 text-info">
+                                        <i class="bi bi-stars"></i>
+                                    </div>
+                                    <div>
+                                        <p class="vm-stat-label">AI Summaries</p>
+                                        <h3 class="vm-stat-value">{{ total_summaries }}</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <div class="vm-stat-card p-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="vm-stat-icon bg-warning bg-opacity-10 text-warning">
+                                        <i class="bi bi-chat-dots"></i>
+                                    </div>
+                                    <div>
+                                        <p class="vm-stat-label">Chat Messages</p>
+                                        <h3 class="vm-stat-value">{{ total_messages }}</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <div class="vm-stat-card p-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="vm-stat-icon bg-danger bg-opacity-10 text-danger">
+                                        <i class="bi bi-mic"></i>
+                                    </div>
+                                    <div>
+                                        <p class="vm-stat-label">Transcript Records</p>
+                                        <h3 class="vm-stat-value">{{ total_transcripts }}</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- MEETING MANAGEMENT -->
+
+                <section id="meetings">
+
+                    <h3 class="fw-bold mb-3" style="color:#252044;">
+                        Meeting Management
+                    </h3>
+
+                    <div class="row g-4">
+
+                        <!-- CREATE MEETING -->
+
+                        <div class="col-md-6">
+                            <div class="vm-meeting-card">
+
+                                <div class="vm-meeting-icon">
+                                    <i class="bi bi-camera-video"></i>
+                                </div>
+
+                                <h4>Create a Meeting</h4>
+
+                                <p class="text-muted">
+                                    Start a new virtual meeting
+                                    and invite participants.
+                                </p>
+
+                                <form method="POST" action="{{ url_for('create_meeting') }}">
+
+                                    <div class="mb-3">
+                                        <label class="form-label">Meeting Title</label>
+
+                                        <input type="text"
+                                               name="title"
+                                               class="form-control"
+                                               placeholder="Enter meeting title"
+                                               maxlength="150"
+                                               required>
+                                    </div>
+
+                                    <button type="submit" class="vm-btn">
+                                        <i class="bi bi-plus-circle me-1"></i>
+                                        Create Meeting
+                                    </button>
+
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- JOIN MEETING -->
+
+                        <div class="col-md-6">
+                            <div class="vm-meeting-card">
+
+                                <div class="vm-meeting-icon">
+                                    <i class="bi bi-box-arrow-in-right"></i>
+                                </div>
+
+                                <h4>Join a Meeting</h4>
+
+                                <p class="text-muted">
+                                    Join an existing meeting
+                                    using a Meeting ID.
+                                </p>
+
+                                <a href="{{ url_for('join_meeting') }}" class="vm-btn">
+                                    <i class="bi bi-camera-video me-1"></i>
+                                    Join Meeting
+                                </a>
+
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+<!-- MEETING REPORTS -->
+
+<section class="vm-info-card" id="meetingReports">
+
+    <h4>
+        <i class="bi bi-file-earmark-bar-graph me-2"></i>
+        Meeting Reports
+    </h4>
+
+    <p class="text-muted mt-2">
+        View and download attendance reports
+        from your completed meetings.
+    </p>
+
+    {% if attendance_reports %}
+
+        <div class="table-responsive mt-3">
+
+            <table class="table table-hover align-middle">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Meeting</th>
+                        <th>Date</th>
+                        <th>Participants</th>
+                        <th>Duration</th>
+                        <th>Report</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for report in attendance_reports %}
+
+                    <tr>
+                        <td>
+                            <strong>
+                                {{ report.meeting.title }}
+                            </strong>
+                            <br>
+                            <small class="text-muted">
+                                ID: {{ report.meeting.meeting_id }}
+                            </small>
+                        </td>
+
+                        <td>
+                            {{ report.meeting.created_at.strftime('%d-%m-%Y') }}
+                        </td>
+
+                        <td>
+                            <span class="badge bg-primary">
+                                {{ report.unique_people }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {{ report.total_minutes }} min
+                        </td>
+
+                        <td>
+                            <a href="{{ url_for(
+                                'export_meeting_attendance',
+                                meeting_id=report.meeting.meeting_id
+                            ) }}"
+                               class="btn btn-sm btn-outline-success">
+
+                                <i class="bi bi-download"></i>
+                                Download
+
+                            </a>
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    {% else %}
+
+        <div class="text-center py-4">
+
+            <i class="bi bi-file-earmark-x text-muted"
+               style="font-size:40px;"></i>
+
+            <p class="text-muted mt-2 mb-0">
+                No attendance reports available yet.
+            </p>
+
+            <small class="text-muted">
+                Reports will appear here after you end a meeting.
+            </small>
+
+        </div>
+
+    {% endif %}
+
+</section>
+                <!-- PROFILE -->
+
+                <section class="vm-info-card" id="profile">
+
+                    <h4>
+                        <i class="bi bi-person-circle me-2"></i>
+                        My Profile
+                    </h4>
+
+                    <p class="text-muted mt-3 mb-0">
+                        Logged in as: {{ user_name }}
+                    </p>
+
+                    <a href="{{ url_for('my_profile') }}"
+                       class="btn btn-outline-primary btn-sm mt-3">
+                        View My Profile
+                    </a>
+
+                </section>
+
+            </div>
+
+            <!-- RIGHT AI COMPANION PANEL -->
+
+            <aside class="vm-ai-panel">
+
+                <div class="vm-ai-inner">
+
+                    <div class="vm-ai-heading">
+
+                        <div class="vm-ai-icon">
+                            <i class="bi bi-stars"></i>
+                        </div>
+
+                        <div>
+                            <h4>AI Companion</h4>
+                            <small>VirtualMeet AI Assistant</small>
+                        </div>
+
+                    </div>
+
+                    <p class="vm-ai-description">
+                        Get more done with AI Meeting Summary.
+                        Turn your meeting conversations into
+                        useful insights and organized notes.
+                    </p>
+
+                    <div class="vm-ai-feature">
+                        <i class="bi bi-chat-square-text"></i>
+                        <div>
+                            <strong>Main Discussion Points</strong>
+                            <small>
+                                Understand the important topics
+                                discussed during meetings.
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="vm-ai-feature">
+                        <i class="bi bi-check2-circle"></i>
+                        <div>
+                            <strong>Important Decisions</strong>
+                            <small>
+                                Review key decisions made
+                                during the meeting.
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="vm-ai-feature">
+                        <i class="bi bi-list-task"></i>
+                        <div>
+                            <strong>Action Items</strong>
+                            <small>
+                                Identify tasks and responsibilities
+                                from meeting discussions.
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="vm-ai-feature">
+                        <i class="bi bi-lightbulb"></i>
+                        <div>
+                            <strong>Key Takeaways</strong>
+                            <small>
+                                Quickly understand the main
+                                outcomes of your meeting.
+                            </small>
+                        </div>
+                    </div>
+
+                    <button class="vm-ai-button" onclick="openMeetingSummary()">
+                        <i class="bi bi-stars me-2"></i>
+                        View AI Summary
+                        <i class="bi bi-arrow-right ms-1"></i>
+                    </button>
+
+                    <a href="{{ url_for('meeting_summaries') }}"
+                       class="vm-ai-history-button">
+                        <i class="bi bi-clock-history me-2"></i>
+                        Summary History
+                    </a>
+
+                    <div class="vm-ai-footer">
+                        Powered by Groq AI
+                    </div>
+
+                </div>
+
+            </aside>
+
+        </div>
+
+    </main>
+
+</div>
+
+<script>
+function openMeetingSummary() {
+
+    const meetingId = prompt("Enter your Meeting ID:");
+
+    if (meetingId && meetingId.trim()) {
+        window.location.href =
+            "/meeting-summary/" + encodeURIComponent(meetingId.trim());
+    }
+
+}
+</script>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+</body>
+</html>

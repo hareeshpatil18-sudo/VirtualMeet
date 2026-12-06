@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VirtualMeet | Recording History</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: #101322; color: #fff; font-family: Arial, sans-serif; }
+        .page-header { display:flex; align-items:center; justify-content:space-between; gap:15px; padding:18px clamp(15px,3vw,36px); background:#191d32; border-bottom:1px solid #343950; }
+        .brand { color:#a99bff; font-size:24px; font-weight:800; }
+        .page-wrap { width:min(1100px, calc(100% - 30px)); margin:30px auto; }
+        .intro { margin-bottom:22px; }
+        .intro h1 { font-size:clamp(22px,3vw,30px); font-weight:800; }
+        .intro p { color:#aeb8d0; margin:8px 0 0; }
+        .filter-panel { margin-bottom:18px; padding:18px; background:#191d32; border:1px solid #343950; border-radius:14px; }
+        .filter-grid { display:grid; grid-template-columns:minmax(200px,2fr) minmax(145px,1fr) minmax(145px,1fr) auto auto; gap:10px; align-items:end; }
+        .filter-panel label { display:block; margin-bottom:6px; color:#cbd2e7; font-size:12px; font-weight:700; }
+        .filter-panel input { width:100%; min-height:42px; padding:9px 11px; color:#fff; background:#101629; border:1px solid #414a68; border-radius:8px; color-scheme:dark; }
+        .filter-panel input:focus { outline:2px solid #7769df; border-color:transparent; }
+        .action-link, .action-button { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:9px 13px; border-radius:8px; color:#fff; background:#5142b4; border:1px solid #7566da; font-size:12px; font-weight:700; text-decoration:none; cursor:pointer; white-space:nowrap; }
+        .action-link:hover, .action-button:hover { color:#fff; background:#6655d0; }
+        .action-link.secondary, .action-button.secondary { background:#303650; border-color:#59617e; }
+        .action-link.secondary:hover, .action-button.secondary:hover { background:#414a68; }
+        .action-button.danger { background:#8e3045; border-color:#c45c70; }
+        .action-button.danger:hover { background:#ae3c55; }
+        .recording-card { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:18px; align-items:center; margin-bottom:14px; padding:20px; background:#191d32; border:1px solid #343950; border-radius:14px; }
+        .recording-card h2 { font-size:17px; margin:0 0 8px; overflow-wrap:anywhere; }
+        .recording-meta { display:flex; flex-wrap:wrap; gap:8px 16px; color:#aeb8d0; font-size:12px; }
+        .recording-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+        .recording-actions form { margin:0; }
+        .empty-state { padding:35px 20px; text-align:center; color:#aeb8d0; background:#191d32; border:1px dashed #59617e; border-radius:14px; }
+        .back-link { display:inline-block; margin-bottom:18px; color:#c5cbe0; text-decoration:none; font-size:13px; }
+        .back-link:hover { color:#fff; }
+        .result-count { color:#aeb8d0; font-size:12px; margin:0 0 12px; }
+        .alert-status { padding:12px 15px; margin-bottom:15px; border-radius:9px; font-size:13px; }
+        .alert-status.success { background:#153d35; border:1px solid #28735f; color:#b8f4dd; }
+        .alert-status.error { background:#48232c; border:1px solid #8d4654; color:#ffd3dc; }
+        @media(max-width:850px) { .filter-grid { grid-template-columns:1fr 1fr; } .filter-grid .search-field { grid-column:1 / -1; } }
+        @media(max-width:650px) { .page-header { align-items:flex-start; flex-direction:column; } .recording-card { grid-template-columns:1fr; } .recording-actions { display:grid; grid-template-columns:1fr 1fr; } .recording-actions > *, .recording-actions form, .recording-actions form button { width:100%; } .recording-actions .action-link { flex:1 1 100%; } }
+        @media(max-width:430px) { .filter-grid { grid-template-columns:1fr; } .filter-grid .search-field { grid-column:auto; } .recording-actions { grid-template-columns:1fr; } }
+    </style>
+</head>
+<body>
+    <header class="page-header">
+        <div class="brand">VirtualMeet</div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('dashboard') }}" class="action-link secondary">Dashboard</a>
+            <a href="{{ url_for('logout') }}" class="action-link secondary">Logout</a>
+        </div>
+    </header>
+
+    <main class="page-wrap">
+        <a class="back-link" href="{{ url_for('dashboard') }}">← Back to Dashboard</a>
+        <section class="intro">
+            <h1>📁 Meeting Recording History</h1>
+            <p>Search, view, download, and manage recordings saved to this VirtualMeet account.</p>
+        </section>
+
+        {% if deleted %}
+            <div class="alert-status success" role="status">Recording and its saved video file were deleted successfully.</div>
+        {% endif %}
+        {% if delete_error %}
+            <div class="alert-status error" role="alert">The recording could not be deleted. Please try again and check the Flask terminal for details.</div>
+        {% endif %}
+        {% if filter_error %}
+            <div class="alert-status error" role="alert">{{ filter_error }}</div>
+        {% endif %}
+
+        <form class="filter-panel" method="GET" action="{{ url_for('meeting_recordings') }}">
+            <div class="filter-grid">
+                <div class="search-field">
+                    <label for="recordingSearch">Search by meeting title, Meeting ID, or filename</label>
+                    <input id="recordingSearch" type="search" name="q" value="{{ search_term }}" placeholder="Enter title, ID, or filename">
+                </div>
+                <div>
+                    <label for="startDate">From date</label>
+                    <input id="startDate" type="date" name="start_date" value="{{ start_date_value }}">
+                </div>
+                <div>
+                    <label for="endDate">To date</label>
+                    <input id="endDate" type="date" name="end_date" value="{{ end_date_value }}">
+                </div>
+                <button type="submit" class="action-button">🔎 Search</button>
+                <a href="{{ url_for('meeting_recordings') }}" class="action-link secondary">Clear</a>
+            </div>
+        </form>
+
+        <p class="result-count">Showing {{ recordings|length }} recording{{ '' if recordings|length == 1 else 's' }}</p>
+
+        {% if recordings %}
+            {% for recording, meeting in recordings %}
+            <article class="recording-card">
+                <div>
+                    <h2>{{ meeting.title }} · {{ recording.original_filename }}</h2>
+                    <div class="recording-meta">
+                        <span>Meeting ID: {{ recording.meeting_id }}</span>
+                        <span>Duration: {{ '%02d'|format(recording.duration_seconds // 60) }}:{{ '%02d'|format(recording.duration_seconds % 60) }}</span>
+                        <span>Size: {{ '%.1f'|format(recording.file_size_bytes / (1024 * 1024)) }} MB</span>
+                        <span>Saved: {{ recording.created_at.strftime('%d %b %Y, %I:%M %p') if recording.created_at else 'Unknown' }}</span>
+                    </div>
+                </div>
+                <div class="recording-actions">
+                    <a class="action-link" href="{{ url_for('play_meeting_recording', recording_id=recording.id) }}" target="_blank" rel="noopener">▶ Play</a>
+                    <a class="action-link secondary" href="{{ url_for('download_meeting_recording', recording_id=recording.id) }}">⬇ Download</a>
+                    <form method="POST" action="{{ url_for('delete_meeting_recording', recording_id=recording.id) }}" onsubmit="return confirm('Delete this recording permanently? The saved video file will also be removed. This cannot be undone.');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="action-button danger">🗑 Delete</button>
+                    </form>
+                </div>
+            </article>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                {% if search_term or start_date_value or end_date_value %}
+                    <h2 class="h5 text-white">No matching recordings found</h2>
+                    <p class="mb-0">Try another search term or date range, or select Clear to show all recordings.</p>
+                {% else %}
+                    <h2 class="h5 text-white">No saved recordings yet</h2>
+                    <p class="mb-0">Start a meeting recording as the host. After you stop it, VirtualMeet will upload it here.</p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </main>
+</body>
+</html>

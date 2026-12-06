@@ -1,0 +1,418 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Recent Meeting Activity | VirtualMeet</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: #f5f6fc;
+            font-family: Arial, sans-serif;
+            color: #25243a;
+        }
+
+        .vm-sidebar {
+            width: 245px;
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            background: #17172b;
+            color: white;
+            padding: 25px 15px;
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+        }
+
+        .vm-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 21px;
+            font-weight: bold;
+            padding: 0 12px 35px;
+        }
+
+        .vm-brand i {
+            color: #8c7aff;
+            font-size: 25px;
+        }
+
+        .vm-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .vm-nav a {
+            color: #b9b8ce;
+            text-decoration: none;
+            padding: 13px 14px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            transition: .2s;
+        }
+
+        .vm-nav a:hover,
+        .vm-nav a.active {
+            background: #302c50;
+            color: white;
+        }
+
+        .vm-nav a.active i { color: #a99aff; }
+        .vm-nav i { font-size: 19px; }
+        .vm-sidebar-bottom { margin-top: auto; }
+
+        .main-content {
+            margin-left: 245px;
+            padding: 35px;
+        }
+
+        .page-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 28px;
+        }
+
+        .page-heading h2 {
+            font-size: 27px;
+            font-weight: 700;
+        }
+
+        .page-heading p {
+            color: #85849a;
+            margin: 5px 0 0;
+        }
+
+        .back-link {
+            color: #6650dc;
+            text-decoration: none;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .activity-card {
+            background: white;
+            padding: 25px;
+            border-radius: 18px;
+            box-shadow: 0 5px 25px rgba(30, 30, 70, .05);
+        }
+
+        .table-responsive { margin-top: 20px; }
+
+        .table {
+            vertical-align: middle;
+            min-width: 850px;
+        }
+
+        .table thead th {
+            background: #f6f5fc;
+            color: #77758d;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            padding: 16px;
+            border: none;
+        }
+
+        .table tbody td {
+            padding: 17px 16px;
+            border-bottom: 1px solid #f0eff5;
+            font-size: 14px;
+        }
+
+        .meeting-icon {
+            width: 40px;
+            height: 40px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 11px;
+            background: #efedff;
+            color: #6650dc;
+            margin-right: 10px;
+            font-size: 18px;
+        }
+
+        .meeting-id {
+            color: #85849a;
+            font-size: 12px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: capitalize;
+        }
+
+        .status-active {
+            background: #e5f8ee;
+            color: #16834b;
+        }
+
+        .status-completed {
+            background: #eeeaff;
+            color: #6650dc;
+        }
+
+        .status-other {
+            background: #f0f0f3;
+            color: #666;
+        }
+
+        .details-btn {
+            background: #6650dc;
+            color: white;
+            border: none;
+            padding: 9px 13px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: .2s;
+        }
+
+        .details-btn:hover {
+            background: #5039c5;
+            color: white;
+            transform: translateY(-1px);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 65px 20px;
+            color: #85849a;
+        }
+
+        .empty-state i {
+            font-size: 48px;
+            color: #aaa2e8;
+        }
+
+        @media(max-width: 768px) {
+            .vm-sidebar {
+                width: 72px;
+                padding: 20px 9px;
+            }
+
+            .vm-brand {
+                justify-content: center;
+                padding: 0 0 30px;
+            }
+
+            .vm-brand span,
+            .vm-nav span {
+                display: none;
+            }
+
+            .vm-nav a {
+                justify-content: center;
+                padding: 14px 5px;
+            }
+
+            .main-content {
+                margin-left: 72px;
+                padding: 20px 14px;
+            }
+
+            .page-heading h2 { font-size: 21px; }
+            .activity-card { padding: 16px; }
+        }
+    </style>
+</head>
+
+<body>
+
+<aside class="vm-sidebar">
+
+    <div class="vm-brand">
+        <i class="bi bi-camera-video-fill"></i>
+        <span>VirtualMeet</span>
+    </div>
+
+    <nav class="vm-nav">
+
+        <a href="{{ url_for('dashboard') }}" title="Dashboard">
+            <i class="bi bi-grid-1x2"></i>
+            <span>Dashboard</span>
+        </a>
+
+        <a href="{{ url_for('recent_meeting_activity') }}" class="active" title="Recent Meetings">
+            <i class="bi bi-clock-history"></i>
+            <span>Recent Meetings</span>
+        </a>
+
+        <a href="{{ url_for('monthly_activity') }}" title="Monthly Activity">
+            <i class="bi bi-bar-chart-line"></i>
+            <span>Monthly Activity</span>
+        </a>
+
+        <a href="{{ url_for('meeting_summaries') }}" title="AI Summary">
+            <i class="bi bi-stars"></i>
+            <span>AI Summary</span>
+        </a>
+
+        <a href="{{ url_for('my_profile') }}" title="My Profile">
+            <i class="bi bi-person-circle"></i>
+            <span>My Profile</span>
+        </a>
+
+    </nav>
+
+    <div class="vm-sidebar-bottom">
+        <nav class="vm-nav">
+            <a href="{{ url_for('logout') }}" title="Logout">
+                <i class="bi bi-box-arrow-right"></i>
+                <span>Logout</span>
+            </a>
+        </nav>
+    </div>
+
+</aside>
+
+<main class="main-content">
+
+    <div class="page-heading">
+        <div>
+            <h2>
+                <i class="bi bi-clock-history me-2"></i>
+                Recent Meeting Activity
+            </h2>
+            <p>View and track all meetings you have created.</p>
+        </div>
+
+        <a href="{{ url_for('dashboard') }}" class="back-link">
+            <i class="bi bi-arrow-left"></i> Dashboard
+        </a>
+    </div>
+
+    <div class="activity-card">
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h5 class="fw-bold mb-1">Meeting History</h5>
+                <p class="text-secondary small mb-0">
+                    Your recently created meetings
+                </p>
+            </div>
+
+            <span class="badge text-bg-light border p-2">
+                Total: {{ recent_meetings | length }}
+            </span>
+        </div>
+
+        {% if recent_meetings %}
+
+        <div class="table-responsive">
+
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Meeting</th>
+                        <th>Meeting ID</th>
+                        <th>Created Date</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for meeting in recent_meetings %}
+
+                    <tr>
+                        <td>
+                            <span class="meeting-icon">
+                                <i class="bi bi-camera-video"></i>
+                            </span>
+                            <strong>{{ meeting.title }}</strong>
+                        </td>
+
+                        <td>
+                            <span class="meeting-id">
+                                {{ meeting.meeting_id }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {% if meeting.created_at %}
+                                {{ meeting.created_at.strftime('%d %b %Y, %I:%M %p') }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% set meeting_status = (meeting.status or 'unknown') | lower %}
+
+                            {% if meeting_status == 'active' %}
+                                <span class="status status-active">
+                                    <i class="bi bi-circle-fill me-1"></i>
+                                    Active
+                                </span>
+                            {% elif meeting_status == 'completed' %}
+                                <span class="status status-completed">
+                                    <i class="bi bi-check-circle-fill me-1"></i>
+                                    Completed
+                                </span>
+                            {% else %}
+                                <span class="status status-other">
+                                    {{ meeting_status | title }}
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <a href="{{ url_for('meeting_details', meeting_id=meeting.meeting_id) }}"
+                               class="details-btn">
+                                <i class="bi bi-eye-fill"></i>
+                                View Details
+                            </a>
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+                </tbody>
+            </table>
+
+        </div>
+
+        {% else %}
+
+        <div class="empty-state">
+            <i class="bi bi-calendar-x"></i>
+            <h5 class="mt-3">No Meetings Yet</h5>
+            <p>Your created meetings will appear here.</p>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-primary mt-2">
+                Go to Dashboard
+            </a>
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</main>
+
+</body>
+</html>

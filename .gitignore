@@ -1,0 +1,31 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environment
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Meeting recordings and temporary files
+recordings/
+*.webm
+*.mp4
+*.wav
+
+# Logs
+*.log
+
+# Test and local development files
+test_groq.py
+test_summary.py
+*.lnk
