@@ -872,7 +872,6 @@
         }
         .video-section .vm-mic-control::before { content: "🎤"; }
         .video-section .vm-camera-control::before { content: "📷"; }
-        .video-section .vm-speaker-control::before { content: "🔊"; }
         .video-section .vm-speaker-control.is-enabled { background: #236b54 !important; }
         .video-section .vm-screen-control::before { content: "🖥️"; }
         .video-section .vm-whiteboard-control::before { content: "✏️"; }
@@ -2134,7 +2133,6 @@ header.meeting-header,
 
         <div class="control-bar vm-floating-controls" role="toolbar" aria-label="Meeting controls">
             <button type="button" class="control-btn vm-round-control vm-mic-control" id="micButton" onclick="toggleMicrophone()" title="Start Microphone" aria-label="Start Microphone">🎤 Start Microphone</button>
-            <button type="button" class="control-btn vm-round-control vm-speaker-control" id="speakerButton" onclick="enableRemoteAudioPlayback()" title="Enable Speaker Audio" aria-label="Enable Speaker Audio">🔊 Enable Speaker</button>
             <button type="button" class="control-btn vm-round-control vm-camera-control" id="cameraButton" onclick="toggleCamera()" title="Start Camera" aria-label="Start Camera">📷 Start Camera</button>
             <button type="button" class="control-btn vm-round-control vm-screen-control" id="screenButton" onclick="toggleScreenShare()" title="Share Screen" aria-label="Share Screen">🖥️ Share Screen</button>
             <button type="button" class="control-btn vm-round-control vm-whiteboard-control" id="vmWhiteboardOpenButton" title="Open Collaborative Whiteboard" aria-label="Open Collaborative Whiteboard">🖊️ Whiteboard</button>
@@ -2934,6 +2932,15 @@ function createRemoteVideoTile(peerSid) {
         }
     }
 
+    // Update the tile as soon as the browser starts rendering frames.
+    remoteVideo.addEventListener("loadeddata", () => {
+        if (remoteVideo.videoWidth > 0 && remoteVideo.videoHeight > 0) {
+            updateRemoteCameraStatus(peerSid, true);
+        }
+    });
+    remoteVideo.addEventListener("playing", () => updateRemoteCameraStatus(peerSid, true));
+    remoteVideo.addEventListener("emptied", () => updateRemoteCameraStatus(peerSid, false));
+
     return tile;
 }
 
@@ -2941,20 +2948,35 @@ function updateRemoteCameraStatus(peerSid, cameraOn) {
     const tile = createRemoteVideoTile(peerSid);
     if (!tile) return;
 
-    tile.video.style.display = cameraOn ? "block" : "none";
-    tile.placeholder.style.display = cameraOn ? "none" : "flex";
-    if (cameraOn && tile.video.srcObject) {
-        tile.video.play().catch(error => console.warn("Remote video playback:", error));
-    }
+    const hasFrames = Boolean(
+        cameraOn &&
+        tile.video &&
+        tile.video.srcObject &&
+        tile.video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+        tile.video.videoWidth > 0 &&
+        tile.video.videoHeight > 0
+    );
+
+    tile.video.style.display = hasFrames ? "block" : "none";
+    tile.placeholder.style.display = hasFrames ? "none" : "flex";
 
     const heading = tile.placeholder.querySelector("h5");
+    const description = tile.placeholder.querySelector("p");
     if (heading) {
-        heading.textContent = cameraOn
-            ? "Camera Starting..."
-            : (knownParticipants.get(peerSid) || "Participant") + " · Camera Off";
+        heading.textContent = hasFrames
+            ? (knownParticipants.get(peerSid) || "Participant")
+            : (knownParticipants.get(peerSid) || "Participant") + (cameraOn ? " · Connecting camera..." : " · Camera Off");
+    }
+    if (description) {
+        description.textContent = cameraOn
+            ? "Connecting to live camera video..."
+            : "Waiting for this participant to turn on their camera.";
+    }
+
+    if (hasFrames && tile.video.paused) {
+        tile.video.play().catch(error => console.warn("Remote video playback:", peerSid, error));
     }
 }
-
 function removeRemoteVideoTile(peerSid) {
     removeRecordingAudioSources(peerSid);
     const tile = remoteVideoTiles.get(peerSid);
@@ -2981,47 +3003,52 @@ function removeRemoteVideoTile(peerSid) {
 // =============================================
 // REMOTE SPEAKER PLAYBACK
 // =============================================
-// Receiving another participant's voice must NOT depend on this user's
-// microphone being enabled. Browsers may require one user gesture before
-// allowing remote audio autoplay, so this button unlocks speaker playback.
+// Incoming audio is independent of this participant's microphone.
+// Browsers may block autoplay until the user interacts with the page.
+// Any normal meeting interaction unlocks playback; no separate speaker
+// button is required.
 async function enableRemoteAudioPlayback() {
     remoteAudioUnlocked = true;
-    const speakerButton = document.getElementById("speakerButton");
-    let failed = 0;
 
-    for (const [peerSid, audioElement] of remoteAudioElements.entries()) {
-        if (!audioElement || !audioElement.srcObject) continue;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
         try {
-            audioElement.muted = false;
-            await audioElement.play();
+            if (!window.__vmPlaybackAudioContext) {
+                window.__vmPlaybackAudioContext = new AudioContextClass();
+            }
+            if (window.__vmPlaybackAudioContext.state === "suspended") {
+                await window.__vmPlaybackAudioContext.resume();
+            }
         } catch (error) {
-            failed += 1;
-            console.warn("Unable to start remote audio for", peerSid, error);
+            console.warn("Audio context could not be resumed:", error);
         }
     }
 
-    if (speakerButton) {
-        speakerButton.classList.toggle("is-enabled", failed === 0);
-        speakerButton.title = failed === 0
-            ? "Speaker audio enabled"
-            : "Tap again to enable speaker audio";
-        speakerButton.setAttribute("aria-label", speakerButton.title);
-    }
-
-    if (failed) {
-        status.textContent = "Tap Enable Speaker again, and check your device volume.";
-    } else {
-        status.textContent = "Speaker audio enabled. You can hear others with your microphone OFF.";
+    for (const [peerSid, audioElement] of remoteAudioElements.entries()) {
+        if (!audioElement || !audioElement.srcObject) continue;
+        audioElement.autoplay = true;
+        audioElement.playsInline = true;
+        audioElement.muted = false;
+        audioElement.volume = 1;
+        try {
+            await audioElement.play();
+        } catch (error) {
+            console.warn("Remote audio is waiting for browser permission:", peerSid, error);
+        }
     }
 }
 
-// A normal user interaction can also unlock remote audio on mobile browsers.
-document.addEventListener("pointerdown", event => {
-    if (event.target && event.target.closest &&
-        event.target.closest("#micButton, #cameraButton, #speakerButton, #screenButton")) {
-        enableRemoteAudioPlayback();
-    }
-}, { passive: true });
+// Unlock after the user's first real interaction anywhere in the meeting.
+// The first click/tap on Join, camera, microphone, chat, etc. can authorize
+// subsequent remote audio playback, without enabling the local microphone.
+let remoteAudioUnlockStarted = false;
+function unlockRemoteAudioFromGesture() {
+    if (remoteAudioUnlockStarted) return;
+    remoteAudioUnlockStarted = true;
+    enableRemoteAudioPlayback();
+}
+document.addEventListener("pointerdown", unlockRemoteAudioFromGesture, { passive: true });
+document.addEventListener("keydown", unlockRemoteAudioFromGesture);
 
 // =============================================
 // LOCAL CAMERA AND MICROPHONE
@@ -3090,9 +3117,16 @@ async function toggleCamera() {
     track.enabled = !track.enabled;
     cameraEnabled = isLocalCameraActuallyOn();
     video.srcObject = localStream;
+    video.muted = true;
+    video.playsInline = true;
+    video.autoplay = true;
     video.style.display = cameraEnabled ? "block" : "none";
     placeholder.style.display = cameraEnabled ? "none" : "flex";
     cameraButton.textContent = cameraEnabled ? "📷 Stop Camera" : "📷 Start Camera";
+    if (cameraEnabled) {
+        try { await video.play(); }
+        catch (error) { console.warn("Local camera preview playback:", error); }
+    }
     await syncLocalTracksWithPeerConnections();
     updateMediaStatus();
     publishCameraState();
@@ -4054,47 +4088,77 @@ function createPeerConnection(peerSid) {
         const tile = createRemoteVideoTile(peerSid);
         if (!tile) return;
 
-        // Keep a stable combined stream for video, audio, recording and
-        // speaker detection. Some browsers provide no event.streams entry.
-        let incomingStream = remoteStreams.get(peerSid) || new MediaStream();
-        if (event.streams && event.streams[0]) {
-            incomingStream = event.streams[0];
-        } else {
-            const alreadyAdded = incomingStream.getTracks().some(track => track.id === event.track.id);
-            if (!alreadyAdded) incomingStream.addTrack(event.track);
+        // Keep one stable stream per participant. Do not replace it with
+        // event.streams[0], because audio/video ontrack events can arrive
+        // separately and browsers do not always expose the same stream.
+        let incomingStream = remoteStreams.get(peerSid);
+        if (!incomingStream) {
+            incomingStream = new MediaStream();
+            remoteStreams.set(peerSid, incomingStream);
         }
-        remoteStreams.set(peerSid, incomingStream);
 
-        const videoTracks = incomingStream.getVideoTracks();
-        const audioTracks = incomingStream.getAudioTracks();
-        tile.video.srcObject = new MediaStream(videoTracks);
-        tile.audio.srcObject = new MediaStream(audioTracks);
+        const alreadyAdded = incomingStream.getTracks().some(track => track.id === event.track.id);
+        if (!alreadyAdded) incomingStream.addTrack(event.track);
 
-        if (audioTracks.length) {
-            registerSpeakerAudio(peerSid, incomingStream);
-            if (meetingRecorder && meetingRecorder.state === "recording") {
-                addRecordingAudioStream(peerSid, incomingStream);
+        const refreshRemoteMediaElements = () => {
+            const currentVideoTracks = incomingStream.getVideoTracks().filter(track => track.readyState === "live");
+            const currentAudioTracks = incomingStream.getAudioTracks().filter(track => track.readyState === "live");
+
+            tile.video.srcObject = new MediaStream(currentVideoTracks);
+            tile.audio.srcObject = new MediaStream(currentAudioTracks);
+            tile.video.autoplay = true;
+            tile.video.playsInline = true;
+            tile.video.muted = true;
+            tile.audio.autoplay = true;
+            tile.audio.playsInline = true;
+            tile.audio.muted = false;
+            tile.audio.volume = 1;
+
+            if (currentVideoTracks.length) {
+                tile.video.play().catch(error => console.warn("Remote video is waiting for frames:", peerSid, error));
+            } else {
+                updateRemoteCameraStatus(peerSid, false);
             }
-            // Try immediately; if the browser blocks autoplay, the speaker
-            // button / next user interaction will retry without enabling mic.
-            tile.audio.play().catch(error => {
-                console.warn("Remote audio autoplay is waiting for user interaction:", error);
-            });
-        }
 
+            if (currentAudioTracks.length) {
+                registerSpeakerAudio(peerSid, incomingStream);
+                if (meetingRecorder && meetingRecorder.state === "recording") {
+                    addRecordingAudioStream(peerSid, incomingStream);
+                }
+                if (remoteAudioUnlocked) {
+                    tile.audio.play().catch(error => console.warn("Remote audio playback:", peerSid, error));
+                } else {
+                    // Attempt autoplay; if blocked, the first normal user gesture retries it.
+                    tile.audio.play().catch(error => console.info("Remote audio awaits a user gesture:", peerSid));
+                }
+            }
+        };
+
+        event.track.onunmute = () => {
+            refreshRemoteMediaElements();
+            if (event.track.kind === "video") {
+                tile.video.play().catch(error => console.warn("Remote video playback:", peerSid, error));
+            } else if (remoteAudioUnlocked) {
+                tile.audio.play().catch(error => console.warn("Remote audio playback:", peerSid, error));
+            }
+        };
+
+        event.track.onmute = () => {
+            if (event.track.kind === "video") updateRemoteCameraStatus(peerSid, false);
+        };
+
+        event.track.onended = () => {
+            if (event.track.kind === "video") updateRemoteCameraStatus(peerSid, false);
+            if (event.track.kind === "audio") {
+                tile.audio.pause();
+                tile.audio.srcObject = null;
+                removeSpeakerAudio(peerSid);
+            }
+        };
+
+        refreshRemoteMediaElements();
         if (event.track.kind === "video") {
-            event.track.onunmute = () => {
-                updateRemoteCameraStatus(peerSid, true);
-                tile.video.play().catch(error => console.warn("Remote video playback:", error));
-            };
-            event.track.onmute = () => updateRemoteCameraStatus(peerSid, false);
-            event.track.onended = () => updateRemoteCameraStatus(peerSid, false);
             updateRemoteCameraStatus(peerSid, !event.track.muted);
-            tile.video.play().catch(error => console.warn("Remote video playback:", error));
-        } else if (event.track.kind === "audio") {
-            event.track.onunmute = () => {
-                tile.audio.play().catch(error => console.warn("Remote audio playback:", error));
-            };
         }
     };
 
@@ -4347,7 +4411,10 @@ socket.on("current_participants", people => {
     knownParticipants.clear();
     participantMonitorStates.clear();
 
-    (people || []).forEach(addParticipant);
+    (people || []).forEach(person => {
+        addParticipant(person);
+        if (person && person.sid && person.sid !== socket.id) createRemoteVideoTile(person.sid);
+    });
     renderHostMonitor();
     const self = (people || []).find(person => person.sid === socket.id);
     handRaised = Boolean(self && self.hand_raised);
@@ -4372,6 +4439,7 @@ socket.on("current_participants", people => {
 socket.on("participant_joined", person => {
     console.log("PARTICIPANT JOINED EVENT:", person);
     addParticipant(person);
+    if (person && person.sid && person.sid !== socket.id) createRemoteVideoTile(person.sid);
     // Negotiate receive-only WebRTC as soon as a participant joins. Camera
     // tracks remain detached until that participant clicks Start Camera.
     if (person && person.sid && shouldInitiate(person.sid)) {
