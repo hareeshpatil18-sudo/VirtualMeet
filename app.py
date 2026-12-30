@@ -29,17 +29,7 @@ import re
 from io import StringIO
 MAX_MEETING_PARTICIPANTS = 4
 
-# ==================================================
-# LOAD ENVIRONMENT VARIABLES
-# ==================================================
-
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
-
-
-# ==================================================
-# FLASK APPLICATION
-# ==================================================
-
 
 # Flask application configuration
 app = Flask(
@@ -157,7 +147,6 @@ if IS_PRODUCTION:
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = database_engine_options
 
 db = SQLAlchemy(app)
-
 
 
 # ==================================================

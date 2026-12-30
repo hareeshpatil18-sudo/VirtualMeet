@@ -2244,11 +2244,12 @@ header.meeting-header,
             <div class="vm-translation-controls" style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px;">
                 <label style="color:#e0e4f3;font-size:12px;">Spoken language
                     <select id="translationSourceLanguage" style="display:block;width:100%;margin-top:5px;padding:9px;border-radius:8px;background:#101322;color:#fff;border:1px solid var(--vm-border);">
-                        <option value="en-IN" selected>English (India)</option>
-                        <option value="hi-IN">Hindi</option><option value="kn-IN">Kannada</option>
-                        <option value="te-IN">Telugu</option><option value="ta-IN">Tamil</option>
-                        <option value="mr-IN">Marathi</option><option value="ur-PK">Urdu</option>
-                        <option value="bn-IN">Bengali</option><option value="ml-IN">Malayalam</option>
+                        <option value="en-IN" selected>English</option>
+                        <option value="kn-IN">Kannada</option>
+                        <option value="te-IN">Telugu</option>
+                        <option value="hi-IN">Hindi</option>
+                        <option value="ta-IN">Tamil</option>
+                        <option value="mr-IN">Marathi</option>
                     </select>
                 </label>
                 <label style="color:#e0e4f3;font-size:12px;">Translate into
@@ -2518,6 +2519,9 @@ let reactionToastTimer = null;
 let speechRecognition = null;
 let transcriptionActive = false;
 let transcriptRestartRequested = false;
+let restartSpeechRecognitionForLanguage = false;
+let speechRecognitionRestartTimer = null;
+let transcriptionFinalText = "";
 
 // AI Face & Eye Monitoring (browser-local processing).
 let aiFaceLandmarker = null;
@@ -2614,7 +2618,11 @@ const SPEAKER_SWITCH_COOLDOWN_MS = 1400;
 const MANUAL_SELECTION_HOLD_MS = 8000;
 
 const rtcConfiguration = {
-    iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+    iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun.cloudflare.com:3478" }
+    ],
+    iceCandidatePoolSize: 10
 };
 
 function shouldInitiate(peerSid) {
@@ -2924,8 +2932,12 @@ function createRemoteVideoTile(peerSid) {
 
     const existingStream = remoteStreams.get(peerSid);
     if (existingStream) {
-        remoteVideo.srcObject = new MediaStream(existingStream.getVideoTracks());
-        remoteAudio.srcObject = new MediaStream(existingStream.getAudioTracks());
+        // Use the same stable MediaStream for both elements. The video element
+        // is muted and the audio element plays its audio track, so this does
+        // not duplicate sound. Keeping the same object prevents track updates
+        // from restarting playback or interrupting the other media element.
+        remoteVideo.srcObject = existingStream;
+        remoteAudio.srcObject = existingStream;
         remoteVideo.play().catch(error => console.warn("Remote video playback:", error));
         if (remoteAudioUnlocked) {
             remoteAudio.play().catch(error => console.warn("Remote audio playback:", error));
@@ -4063,11 +4075,15 @@ function createPeerConnection(peerSid) {
     pc.__vmVideoTransceiver = videoTransceiver;
     pc.__vmAudioTransceiver = audioTransceiver;
     if (localStream) {
-        videoTransceiver.sender.replaceTrack(getOutgoingVideoTrack());
-        const audioTrack = microphoneEnabled && !hostMuted
-            ? (localStream.getAudioTracks()[0] || null)
-            : null;
-        audioTransceiver.sender.replaceTrack(audioTrack);
+        // Keep the microphone sender attached while muted.
+        // Muting is controlled by MediaStreamTrack.enabled, not replaceTrack(null).
+        videoTransceiver.sender.replaceTrack(getOutgoingVideoTrack()).catch(error => {
+            console.warn("Initial video track attachment failed:", peerSid, error);
+        });
+        const audioTrack = localStream.getAudioTracks()[0] || null;
+        audioTransceiver.sender.replaceTrack(audioTrack).catch(error => {
+            console.warn("Initial audio track attachment failed:", peerSid, error);
+        });
     }
 
     pc.onicecandidate = event => {
@@ -4104,8 +4120,12 @@ function createPeerConnection(peerSid) {
             const currentVideoTracks = incomingStream.getVideoTracks().filter(track => track.readyState === "live");
             const currentAudioTracks = incomingStream.getAudioTracks().filter(track => track.readyState === "live");
 
-            tile.video.srcObject = new MediaStream(currentVideoTracks);
-            tile.audio.srcObject = new MediaStream(currentAudioTracks);
+            // Do not create a new MediaStream on every ontrack/onunmute event.
+            // Replacing srcObject here can interrupt audio when video changes,
+            // or reset video playback when the microphone changes. Both media
+            // elements share the stable participant stream; video stays muted.
+            if (tile.video.srcObject !== incomingStream) tile.video.srcObject = incomingStream;
+            if (tile.audio.srcObject !== incomingStream) tile.audio.srcObject = incomingStream;
             tile.video.autoplay = true;
             tile.video.playsInline = true;
             tile.video.muted = true;
@@ -4150,8 +4170,9 @@ function createPeerConnection(peerSid) {
         event.track.onended = () => {
             if (event.track.kind === "video") updateRemoteCameraStatus(peerSid, false);
             if (event.track.kind === "audio") {
-                tile.audio.pause();
-                tile.audio.srcObject = null;
+                // Leave the stable stream attached. If a replacement audio
+                // track arrives later, it can be added without rebuilding the
+                // remote media elements or disrupting the participant video.
                 removeSpeakerAudio(peerSid);
             }
         };
@@ -4200,21 +4221,46 @@ async function connectToParticipant(peerSid) {
 
 async function updatePeerConnectionLocalTracks(peerSid, pc) {
     if (!pc || pc.connectionState === "closed") return;
-    const videoTrack = getOutgoingVideoTrack();
-    const audioTrack = (localStream && microphoneEnabled && !hostMuted)
-        ? (localStream.getAudioTracks()[0] || null)
-        : null;
-    const videoTransceiver = pc.__vmVideoTransceiver || pc.getTransceivers().find(t => t.receiver.track.kind === "video");
-    const audioTransceiver = pc.__vmAudioTransceiver || pc.getTransceivers().find(t => t.receiver.track.kind === "audio");
-    if (videoTransceiver) {
-        await videoTransceiver.sender.replaceTrack(videoTrack || null);
-        // Keep the negotiated direction stable. Track presence controls media.
-        if (videoTransceiver.direction !== "sendrecv") videoTransceiver.direction = "sendrecv";
-    }
-    if (audioTransceiver) {
-        await audioTransceiver.sender.replaceTrack(audioTrack);
-        if (audioTransceiver.direction !== "sendrecv") audioTransceiver.direction = "sendrecv";
-    }
+
+    // Keep media updates in order for each peer. Rapid camera/microphone
+    // clicks otherwise can overlap asynchronous replaceTrack() operations.
+    pc.__vmMediaUpdateQueue = (pc.__vmMediaUpdateQueue || Promise.resolve())
+        .catch(error => console.warn("Previous media update failed:", peerSid, error))
+        .then(async () => {
+            if (!pc || pc.connectionState === "closed") return;
+
+            const videoTrack = getOutgoingVideoTrack();
+
+            // Keep the local audio track attached across mute/unmute.
+            // The microphone toggle changes track.enabled; it must not detach
+            // the sender with replaceTrack(null).
+            const audioTrack = localStream
+                ? (localStream.getAudioTracks()[0] || null)
+                : null;
+
+            const transceivers = pc.getTransceivers();
+            const videoTransceiver = pc.__vmVideoTransceiver ||
+                transceivers.find(t => t.receiver?.track?.kind === "video");
+            const audioTransceiver = pc.__vmAudioTransceiver ||
+                transceivers.find(t => t.receiver?.track?.kind === "audio");
+
+            if (videoTransceiver) {
+                await videoTransceiver.sender.replaceTrack(videoTrack || null);
+                if (videoTransceiver.direction !== "sendrecv") {
+                    videoTransceiver.direction = "sendrecv";
+                }
+            }
+            if (audioTransceiver) {
+                if (audioTransceiver.sender.track !== audioTrack) {
+                    await audioTransceiver.sender.replaceTrack(audioTrack);
+                }
+                if (audioTransceiver.direction !== "sendrecv") {
+                    audioTransceiver.direction = "sendrecv";
+                }
+            }
+        });
+
+    return pc.__vmMediaUpdateQueue;
 }
 
 async function syncLocalTracksWithPeerConnections() {
@@ -4655,10 +4701,26 @@ const translationPreview = document.getElementById("translationPreview");
 
 if (translationSourceLanguage) {
     translationSourceLanguage.addEventListener("change", () => {
-        if (speechRecognition && transcriptionActive) {
-            stopSpeechRecognition();
+        if (!transcriptionActive) return;
+
+        // Stop the current recognizer first. Its onend handler starts a new
+        // recognizer using the newly selected language.
+        restartSpeechRecognitionForLanguage = true;
+        transcriptRestartRequested = false;
+        if (speechRecognition) {
+            try { speechRecognition.stop(); }
+            catch (error) {
+                console.warn("Could not stop recognizer for language change:", error);
+                restartSpeechRecognitionForLanguage = false;
+                startSpeechRecognition();
+            }
+        } else {
+            restartSpeechRecognitionForLanguage = false;
             startSpeechRecognition();
         }
+        transcriptionStatus.textContent =
+            "Changing spoken language to " +
+            translationSourceLanguage.selectedOptions[0].text + "...";
     });
 }
 
@@ -4739,59 +4801,137 @@ function startSpeechRecognition() {
         return;
     }
 
-    try {
-        speechRecognition = new SpeechRecognition();
-        speechRecognition.continuous = true;
-        speechRecognition.interimResults = false;
-        speechRecognition.lang = translationSourceLanguage?.value || "en-IN";
+    if (speechRecognitionRestartTimer) {
+        window.clearTimeout(speechRecognitionRestartTimer);
+        speechRecognitionRestartTimer = null;
+    }
 
-        speechRecognition.onstart = () => {
-            transcriptionStatus.textContent = "Listening to your microphone. Speak clearly.";
+    try {
+        const recognition = new SpeechRecognition();
+        speechRecognition = recognition;
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 3;
+        recognition.lang = translationSourceLanguage?.value || "en-IN";
+
+        transcriptionActive = true;
+        transcriptRestartRequested = true;
+        restartSpeechRecognitionForLanguage = false;
+        startTranscriptionButton.disabled = true;
+        stopTranscriptionButton.disabled = false;
+
+        recognition.onstart = () => {
+            if (speechRecognition !== recognition) return;
+            transcriptionStatus.textContent =
+                "Listening in " + (translationSourceLanguage?.selectedOptions?.[0]?.text || "English") +
+                ". Speak one at a time and reduce background noise.";
         };
-        speechRecognition.onresult = event => {
+
+        recognition.onresult = event => {
+            if (speechRecognition !== recognition) return;
+
+            const finalSegments = [];
+            const interimSegments = [];
+
             for (let i = event.resultIndex; i < event.results.length; i++) {
-                if (!event.results[i].isFinal) continue;
-                const recognizedText = event.results[i][0].transcript.trim();
+                const result = event.results[i];
+                const bestAlternative = result[0];
+                const recognizedText = bestAlternative?.transcript?.trim();
                 if (!recognizedText) continue;
-                if (transcriptionPreview.textContent === "Your recognized words will appear here.") {
-                    transcriptionPreview.textContent = "";
+
+                if (result.isFinal) {
+                    finalSegments.push(recognizedText);
+                } else {
+                    interimSegments.push(recognizedText);
                 }
-                transcriptionPreview.textContent += (transcriptionPreview.textContent ? "\n" : "") + recognizedText;
-                saveRecognizedSpeech(recognizedText);
+            }
+
+            // Interim words are shown only as a live preview. They are never
+            // written to MySQL, preventing duplicate/unstable transcript rows.
+            const interimText = interimSegments.join(" ");
+            const previewBase = transcriptionFinalText;
+            transcriptionPreview.textContent =
+                (previewBase ? previewBase + "\n" : "") +
+                (interimText ? "Listening: " + interimText : "");
+            transcriptionPreview.scrollTop = transcriptionPreview.scrollHeight;
+
+            for (const finalText of finalSegments) {
+                transcriptionFinalText += (transcriptionFinalText ? "\n" : "") + finalText;
+                transcriptionPreview.textContent = transcriptionFinalText;
+                transcriptionPreview.scrollTop = transcriptionPreview.scrollHeight;
+                saveRecognizedSpeech(finalText);
             }
         };
-        speechRecognition.onerror = event => {
+
+        recognition.onerror = event => {
+            if (speechRecognition !== recognition) return;
             console.error("Speech recognition error:", event.error);
+
             if (event.error === "not-allowed" || event.error === "service-not-allowed") {
                 transcriptionActive = false;
                 transcriptRestartRequested = false;
+                restartSpeechRecognitionForLanguage = false;
                 startTranscriptionButton.disabled = false;
                 stopTranscriptionButton.disabled = true;
-                transcriptionStatus.textContent = "Microphone permission or speech-recognition service was denied.";
+                transcriptionStatus.textContent =
+                    "Microphone permission or the browser speech service was denied.";
             } else if (event.error === "no-speech") {
                 transcriptionStatus.textContent = "No speech detected. Keep speaking when ready.";
+            } else if (event.error === "audio-capture") {
+                transcriptionStatus.textContent = "No microphone audio was detected. Check your microphone.";
+            } else if (event.error === "network") {
+                transcriptionStatus.textContent = "Speech service network error. Checking connection...";
             } else {
                 transcriptionStatus.textContent = "Speech recognition error: " + event.error;
             }
         };
-        speechRecognition.onend = () => {
-            if (transcriptionActive && transcriptRestartRequested) {
-                try { speechRecognition.start(); }
-                catch (error) { console.warn("Speech recognition restart:", error); }
-            } else if (!transcriptionActive) {
-                transcriptionStatus.textContent = "Transcription stopped.";
+
+        recognition.onend = () => {
+            if (speechRecognition !== recognition) return;
+
+            if (!transcriptionActive) {
+                if (!restartSpeechRecognitionForLanguage) {
+                    transcriptionStatus.textContent = "Transcription stopped.";
+                    startTranscriptionButton.disabled = false;
+                    stopTranscriptionButton.disabled = true;
+                }
+                return;
+            }
+
+            if (restartSpeechRecognitionForLanguage) {
+                restartSpeechRecognitionForLanguage = false;
+                speechRecognition = null;
+                speechRecognitionRestartTimer = window.setTimeout(() => {
+                    speechRecognitionRestartTimer = null;
+                    if (transcriptionActive) {
+                        transcriptionActive = false;
+                        startSpeechRecognition();
+                    }
+                }, 250);
+                return;
+            }
+
+            if (transcriptRestartRequested) {
+                // Chrome can end a continuous recognition session periodically.
+                // Restart the same instance after a short delay to avoid
+                // InvalidStateError from calling start() inside onend.
+                speechRecognitionRestartTimer = window.setTimeout(() => {
+                    speechRecognitionRestartTimer = null;
+                    if (!transcriptionActive || speechRecognition !== recognition) return;
+                    try { recognition.start(); }
+                    catch (error) {
+                        console.warn("Speech recognition restart:", error);
+                    }
+                }, 300);
             }
         };
 
-        transcriptionActive = true;
-        transcriptRestartRequested = true;
-        startTranscriptionButton.disabled = true;
-        stopTranscriptionButton.disabled = false;
-        speechRecognition.start();
+        recognition.start();
     } catch (error) {
         console.error("Unable to start speech recognition:", error);
         transcriptionActive = false;
         transcriptRestartRequested = false;
+        restartSpeechRecognitionForLanguage = false;
         startTranscriptionButton.disabled = false;
         stopTranscriptionButton.disabled = true;
         transcriptionStatus.textContent = "Unable to start transcription: " + error.message;
@@ -4801,10 +4941,20 @@ function startSpeechRecognition() {
 function stopSpeechRecognition() {
     transcriptionActive = false;
     transcriptRestartRequested = false;
-    if (speechRecognition) {
-        try { speechRecognition.stop(); }
+    restartSpeechRecognitionForLanguage = false;
+
+    if (speechRecognitionRestartTimer) {
+        window.clearTimeout(speechRecognitionRestartTimer);
+        speechRecognitionRestartTimer = null;
+    }
+
+    const currentRecognition = speechRecognition;
+    speechRecognition = null;
+    if (currentRecognition) {
+        try { currentRecognition.stop(); }
         catch (error) { console.warn("Speech recognition stop:", error); }
     }
+
     startTranscriptionButton.disabled = !SpeechRecognition;
     stopTranscriptionButton.disabled = true;
     transcriptionStatus.textContent = "Transcription stopped.";
